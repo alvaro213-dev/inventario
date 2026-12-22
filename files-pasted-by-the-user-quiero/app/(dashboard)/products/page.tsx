@@ -1,93 +1,25 @@
 import Link from "next/link";
+import Image from "next/image";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { ProductActions } from "@/components/product-actions"; import { getSession } from "@/lib/auth";
+import { ProductActions } from "@/components/product-actions";
+import { ProductCatalogControls } from "@/components/product-catalog-controls";
+import { getSession } from "@/lib/auth";
 
-export default async function ProductsPage() { const session = await getSession(); const canManage = String(session.role) === "ADMINISTRADOR" || String(session.role) === "OPERADOR"; const canDelete = String(session.role) === "ADMINISTRADOR";
-  const products = await prisma.product.findMany({
-    include: {
-      category: true,
-      supplier: true,
-    },
-    orderBy: {
-      name: "asc",
-    },
-  });
-
-  return (
-    <section>
-      <div className="mb-6 flex items-end justify-between">
-        <div>
-          <p className="muted">Catálogo y existencias</p>
-          <h1 className="text-2xl font-bold">Productos</h1>
-        </div>
-
-        <Link
-          href="/products/new"
-          className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white"
-        >
-          Nuevo producto
-        </Link>
-      </div>
-
-      <div className="card overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b bg-slate-50 text-xs uppercase text-slate-500">
-            <tr>
-              <th className="p-4">Producto</th>
-              <th>SKU</th>
-              <th>Categoría</th>
-              <th>Stock</th>
-              <th>Costo</th>
-              <th>Estado</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {products.map((p) => (
-              <tr key={p.id} className="border-b last:border-0">
-                <td className="p-4 font-medium">
-                  <Link
-                    href={`/products/${p.id}`}
-                    className="text-blue-700 hover:underline"
-                  >
-                    {p.name}
-                  </Link>
-                </td>
-
-                <td className="text-slate-500">{p.sku}</td>
-                <td>{p.category.name}</td>
-
-                <td>
-                  <span
-                    className={`badge ${
-                      p.currentStock === 0
-                        ? "bg-red-100 text-red-700"
-                        : p.currentStock <= p.minimumStock
-                          ? "bg-amber-100 text-amber-700"
-                          : "bg-emerald-100 text-emerald-700"
-                    }`}
-                  >
-                    {p.currentStock} {p.unit}
-                  </span>
-                </td>
-
-                <td>${Number(p.purchasePrice).toLocaleString("es-CL")}</td>
-
-                <td>
-                  <span className="badge bg-slate-100 text-slate-600">
-                    {p.status}
-                  </span>
-                </td>
-
-                <td>
-                  {canManage ? <ProductActions id={p.id} name={p.name} status={p.status} canDelete={canDelete} /> : <span className="text-xs text-slate-400">Sin permisos</span>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
+type Search = Promise<{q?:string;category?:string;stock?:string;status?:string;page?:string;pageSize?:string;sort?:string;direction?:string;view?:string}>;
+const stockClass=(stock:number,min:number)=>stock===0?"bg-red-100 text-red-700":stock<=min?"bg-amber-100 text-amber-700":"bg-emerald-100 text-emerald-700";
+const thumbnail=(url:string,size:number)=>url.replace("/upload/",`/upload/c_fill,w_${size},h_${size},q_auto,f_auto/`);
+export default async function ProductsPage({searchParams}:{searchParams:Search}) {
+  const [session,sp]=await Promise.all([getSession(),searchParams]);
+  const canManage=["ADMINISTRADOR","OPERADOR"].includes(String(session.role)), canDelete=String(session.role)==="ADMINISTRADOR";
+  const page=Math.max(1,Number(sp.page)||1), pageSize=[25,50,100].includes(Number(sp.pageSize))?Number(sp.pageSize):25, q=(sp.q||"").trim().slice(0,160);
+  const sort=sp.sort==="sku"?"sku":sp.sort==="purchasePrice"?"purchasePrice":sp.sort==="salePrice"?"salePrice":sp.sort==="stock"?"currentStock":"name";
+  const where:Prisma.ProductWhereInput={...(q?{OR:[{name:{contains:q,mode:"insensitive"}},{sku:{contains:q,mode:"insensitive"}},{id:{contains:q,mode:"insensitive"}}]}:{}),...(sp.category?{categoryId:sp.category}:{}),...(sp.status==="ACTIVO"||sp.status==="INACTIVO"?{status:sp.status}:{}),...(sp.stock==="agotado"?{currentStock:0}:sp.stock==="bajo"?{currentStock:{gt:0,lte:prisma.product.fields.minimumStock}}:sp.stock==="disponible"?{currentStock:{gt:prisma.product.fields.minimumStock}}:{})};
+  const [categories,total,products]=await prisma.$transaction([prisma.category.findMany({select:{id:true,name:true},orderBy:{name:"asc"}}),prisma.product.count({where}),prisma.product.findMany({where,include:{category:{select:{id:true,name:true}},supplier:{select:{id:true,name:true}}},orderBy:{[sort]:sp.direction==="desc"?"desc":"asc"},skip:(page-1)*pageSize,take:pageSize})]);
+  const pages=Math.max(1,Math.ceil(total/pageSize)), cards=sp.view==="cards";
+  return <section><div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><p className="muted">Catálogo y existencias</p><h1 className="text-2xl font-bold">Productos</h1></div>{canManage&&<Link href="/products/new" className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Nuevo producto</Link>}</div>
+    <ProductCatalogControls categories={categories}/><p className="mb-3 text-sm text-slate-500">{total.toLocaleString("es-CL")} productos · página {page} de {pages}</p>
+    {cards?<div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{products.map(p=><article key={p.id} className="card overflow-hidden"><div className="relative flex h-44 items-center justify-center bg-slate-100">{p.imageUrl?<Image src={thumbnail(p.imageUrl,480)} alt={p.name} fill sizes="(max-width: 640px) 100vw, 33vw" className="object-cover" unoptimized/>:<span className="text-5xl text-slate-300">▧</span>}</div><div className="space-y-3 p-4"><div className="flex justify-between gap-3"><div><Link href={`/products/${p.id}`} className="font-semibold text-blue-700 hover:underline">{p.name}</Link><p className="text-xs text-slate-500">SKU {p.sku}</p></div><span className={`badge h-fit ${stockClass(p.currentStock,p.minimumStock)}`}>{p.currentStock} {p.unit}</span></div><div className="grid grid-cols-2 gap-2 text-sm"><p>Categoría: {p.category.name}</p><p>Proveedor: {p.supplier?.name||"—"}</p><p>Compra: ${Number(p.purchasePrice).toLocaleString("es-CL")}</p><p>Venta: ${Number(p.salePrice).toLocaleString("es-CL")}</p><p>Mínimo: {p.minimumStock}</p><p>Estado: {p.status}</p></div>{canManage&&<ProductActions id={p.id} name={p.name} status={p.status} canDelete={canDelete}/>}</div></article>)}</div>:<div className="card overflow-x-auto"><table className="w-full text-left text-sm"><thead className="border-b bg-slate-50 text-xs uppercase text-slate-500"><tr><th className="p-3">Producto</th><th>SKU</th><th>Categoría</th><th>Proveedor</th><th>Compra</th><th>Venta</th><th>Stock / mínimo</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>{products.map(p=><tr key={p.id} className="border-b last:border-0"><td className="p-3"><div className="flex items-center gap-3"><div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded bg-slate-100">{p.imageUrl?<Image src={thumbnail(p.imageUrl,96)} alt="" fill sizes="44px" className="object-cover" unoptimized/>:<span className="text-xl text-slate-300">▧</span>}</div><Link href={`/products/${p.id}`} className="font-medium text-blue-700 hover:underline">{p.name}</Link></div></td><td>{p.sku}</td><td>{p.category.name}</td><td>{p.supplier?.name||"—"}</td><td>${Number(p.purchasePrice).toLocaleString("es-CL")}</td><td>${Number(p.salePrice).toLocaleString("es-CL")}</td><td><span className={`badge ${stockClass(p.currentStock,p.minimumStock)}`}>{p.currentStock} / {p.minimumStock} {p.unit}</span></td><td><span className="badge bg-slate-100 text-slate-600">{p.status}</span></td><td>{canManage?<ProductActions id={p.id} name={p.name} status={p.status} canDelete={canDelete}/>:<span className="text-xs text-slate-400">Solo lectura</span>}</td></tr>)}</tbody></table>{!products.length&&<p className="p-8 text-center text-slate-500">No se encontraron productos.</p>}</div>}
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><form><input type="hidden" name="q" value={sp.q||""}/>{sp.category&&<input type="hidden" name="category" value={sp.category}/ >}{sp.stock&&<input type="hidden" name="stock" value={sp.stock}/ >}{sp.status&&<input type="hidden" name="status" value={sp.status}/ >}<input type="hidden" name="sort" value={sort}/><input type="hidden" name="view" value={sp.view||"table"}/><label className="text-sm">Por página <select name="pageSize" defaultValue={String(pageSize)} onChange={e=>e.currentTarget.form?.requestSubmit()} className="ml-2 rounded border p-2"><option>25</option><option>50</option><option>100</option></select></label></form><div className="flex gap-2"><Link aria-disabled={page<=1} className="rounded border px-3 py-2 text-sm aria-disabled:pointer-events-none aria-disabled:opacity-40" href={`?${new URLSearchParams({...Object.fromEntries(Object.entries(sp).filter(([,v])=>v)),page:String(Math.max(1,page-1))})}`}>Anterior</Link><Link aria-disabled={page>=pages} className="rounded border px-3 py-2 text-sm aria-disabled:pointer-events-none aria-disabled:opacity-40" href={`?${new URLSearchParams({...Object.fromEntries(Object.entries(sp).filter(([,v])=>v)),page:String(Math.min(pages,page+1))})}`}>Siguiente</Link></div></div>
+  </section>;
 }

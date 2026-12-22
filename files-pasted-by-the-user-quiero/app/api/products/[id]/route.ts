@@ -12,7 +12,9 @@ function errorResponse(error: unknown) {
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     requireRole(await sessionFromRequest(request), [Role.ADMINISTRADOR, Role.OPERADOR]);
-    const product = await prisma.product.update({ where: { id: (await params).id }, data: productSchema.partial().parse(await request.json()) });
+    const parsed = productSchema.partial().parse(await request.json());
+    const data = { ...parsed, ...(parsed.imageUrl !== undefined ? { imageUrl: parsed.imageUrl || null } : {}), ...(parsed.supplierId !== undefined ? { supplierId: parsed.supplierId || null } : {}), ...(parsed.description !== undefined ? { description: parsed.description || null } : {}) };
+    const product = await prisma.product.update({ where: { id: (await params).id }, data });
     return NextResponse.json(product);
   } catch (error) { return errorResponse(error); }
 }
