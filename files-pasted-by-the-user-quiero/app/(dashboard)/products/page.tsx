@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { ProductActions } from "@/components/product-actions";
 import { ProductCatalogControls } from "@/components/product-catalog-controls";
 import { getSession } from "@/lib/auth";
+import { ProductImport } from "@/components/product-import";
 
 type Search = Promise<{q?:string;category?:string;stock?:string;status?:string;page?:string;pageSize?:string;sort?:string;direction?:string;view?:string}>;
 const stockClass=(stock:number,min:number)=>stock===0?"bg-red-100 text-red-700":stock<=min?"bg-amber-100 text-amber-700":"bg-emerald-100 text-emerald-700";
@@ -33,7 +34,7 @@ export default async function ProductsPage({searchParams}:{searchParams:Search})
   const pages=Math.max(1,Math.ceil(total/pageSize));
   const cards=sp.view!=="table";
   return <section>
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><p className="muted">Catálogo y existencias</p><h1 className="text-2xl font-bold">Productos</h1></div>{canManage&&<Link href="/products/new" className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Nuevo producto</Link>}</div>
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><p className="muted">Catálogo y existencias</p><h1 className="text-2xl font-bold">Productos</h1></div>{canManage&&<div className="flex flex-wrap items-center gap-2"><ProductImport/><Link href="/products/new" className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Nuevo producto</Link></div>}</div>
     <ProductCatalogControls categories={categories}/>
     <p className="mb-3 text-sm text-slate-500">{total.toLocaleString("es-CL")} productos · página {page} de {pages}</p>
     {cards?<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{products.map(p=><article key={p.id} className="card overflow-hidden">
