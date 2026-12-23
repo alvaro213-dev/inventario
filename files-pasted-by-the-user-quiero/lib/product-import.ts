@@ -31,10 +31,11 @@ export function readProductWorkbook(buffer: Buffer): string[][] {
   const rows: string[][] = [];
   for (const row of xml.matchAll(/<(?:[\w.-]+:)?row\b[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?row>/g)) {
     const cells: string[] = [];
-    for (const cell of row[1].matchAll(/<(?:[\w.-]+:)?c\b([^>]*)>([\s\S]*?)<\/(?:[\w.-]+:)?c>/g)) {
+    for (const cell of row[1].matchAll(/<(?:[\w.-]+:)?c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:[\w.-]+:)?c>)/g)) {
       const ref = cell[1].match(/\br="([A-Z]+)\d+"/)?.[1]; if (!ref) continue;
       let col = 0; for (const c of ref) col = col * 26 + c.charCodeAt(0) - 64; col--;
-      const type = cell[1].match(/\bt="([^"]+)"/)?.[1], value = cell[2].match(/<(?:[\w.-]+:)?v>([\s\S]*?)<\/(?:[\w.-]+:)?v>/)?.[1] ?? [...cell[2].matchAll(/<(?:[\w.-]+:)?t\b[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?t>/g)].map(t=>decode(t[1])).join("");
+      const content = cell[2] || "";
+      const type = cell[1].match(/\bt="([^"]+)"/)?.[1], value = content.match(/<(?:[\w.-]+:)?v>([\s\S]*?)<\/(?:[\w.-]+:)?v>/)?.[1] ?? [...content.matchAll(/<(?:[\w.-]+:)?t\b[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?t>/g)].map(t=>decode(t[1])).join("");
       cells[col] = type === "s" ? strings[Number(value)] ?? "" : decode(value);
     }
     rows.push(cells);
