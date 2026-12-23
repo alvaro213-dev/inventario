@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 export function ProductCatalogControls({ categories }: { categories: {id:string;name:string}[] }) {
   const router=useRouter(), pathname=usePathname(), params=useSearchParams();
-  const currentQ=params.get("q")||""; const [q,setQ]=useState(currentQ); const view=params.get("view")||"table";
+  const currentQ=params.get("q")||""; const [q,setQ]=useState(currentQ); const view=params.get("view")||"cards";
   function update(key:string,value:string) { const next=new URLSearchParams(params.toString()); value?next.set(key,value):next.delete(key); next.delete("page"); router.replace(`${pathname}?${next.toString()}`,{scroll:false}); }
   useEffect(()=>{ const timer=setTimeout(()=>{ if(q!==currentQ){const next=new URLSearchParams(params.toString());q?next.set("q",q):next.delete("q");next.delete("page");router.replace(`${pathname}?${next.toString()}`,{scroll:false});} },300); return ()=>clearTimeout(timer); },[q,currentQ,params,pathname,router]);
   return <div className="card mb-4 grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-6">
