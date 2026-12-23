@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 const template =
-  "SKU,Nombre,Categoría,Proveedor,Precio compra,Precio venta,Stock mínimo,Unidad,Descripción,Imagen URL,Estado\n";
+  "SKU;Nombre;Categoría;Proveedor;Precio compra;Precio venta;Stock mínimo;Unidad;Descripción;Imagen URL;Estado\n";
 
 export function ProductImport() {
   const input = useRef<HTMLInputElement>(null);

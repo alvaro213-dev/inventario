@@ -8,8 +8,21 @@ import { productSchema } from "@/validations";
 export const runtime = "nodejs";
 const normalize = (value: string) => value.trim().toLocaleLowerCase("es-CL").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 function csvRows(text: string) {
+  const firstLine = text.split(/\r?\n/, 1)[0] || "";
+  const delimiterCounts = new Map([[",", 0], [";", 0], ["\t", 0]]);
+  let quotedHeader = false;
+  for (let i = 0; i < firstLine.length; i++) {
+    const c = firstLine[i];
+    if (c === '"') {
+      if (quotedHeader && firstLine[i + 1] === '"') i++;
+      else quotedHeader = !quotedHeader;
+    } else if (!quotedHeader && delimiterCounts.has(c)) {
+      delimiterCounts.set(c, (delimiterCounts.get(c) || 0) + 1);
+    }
+  }
+  const delimiter = [...delimiterCounts].sort((a, b) => b[1] - a[1])[0]?.[0] || ",";
   const rows: string[][] = []; let row: string[] = [], value = "", quoted = false;
-  for (let i=0;i<text.length;i++) { const c=text[i]; if (quoted) { if(c==='"'&&text[i+1]==='"'){value+='"';i++;} else if(c==='"')quoted=false; else value+=c; } else if(c==='"')quoted=true; else if(c===","){row.push(value);value="";} else if(c==="\n"){row.push(value);rows.push(row);row=[];value="";} else if(c!=="\r")value+=c; }
+  for (let i=0;i<text.length;i++) { const c=text[i]; if (quoted) { if(c==='"'&&text[i+1]==='"'){value+='"';i++;} else if(c==='"')quoted=false; else value+=c; } else if(c==='"')quoted=true; else if(c===delimiter){row.push(value);value="";} else if(c==="\n"){row.push(value);rows.push(row);row=[];value="";} else if(c!=="\r")value+=c; }
   row.push(value); if(row.some(x=>x.trim()))rows.push(row); return rows;
 }
 function parseRows(buffer: Buffer, name: string) {
