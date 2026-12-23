@@ -3,9 +3,6 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-const template =
-  "SKU;Nombre;Categoría;Proveedor;Precio compra;Precio venta;Stock mínimo;Unidad;Descripción;Estado\n";
-
 export function ProductImport() {
   const input = useRef<HTMLInputElement>(null);
   const router = useRouter();
@@ -13,16 +10,6 @@ export function ProductImport() {
   const [message, setMessage] = useState("");
   const [details, setDetails] = useState<string[]>([]);
   const [ok, setOk] = useState(false);
-
-  function downloadTemplate() {
-    const blob = new Blob(["\uFEFF", template], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = "plantilla-productos.csv";
-    anchor.click();
-    URL.revokeObjectURL(url);
-  }
 
   async function upload(file?: File) {
     if (!file) return;
@@ -65,13 +52,13 @@ export function ProductImport() {
         >
           {busy ? "Cargando productos…" : "Subir Excel y cargar productos"}
         </button>
-        <button
-          type="button"
-          onClick={downloadTemplate}
+        <a
+          href="/plantilla-productos.xlsx"
+          download="plantilla-productos.xlsx"
           className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
         >
-          Descargar plantilla
-        </button>
+          Descargar plantilla Excel
+        </a>
         <input
           ref={input}
           type="file"

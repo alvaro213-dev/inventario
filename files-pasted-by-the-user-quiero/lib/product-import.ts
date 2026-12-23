@@ -20,20 +20,21 @@ const decode = (s: string) => s.replace(/&amp;/g,"&").replace(/&lt;/g,"<").repla
 export function readProductWorkbook(buffer: Buffer): string[][] {
   const files = entries(buffer), workbook = files.get("xl/workbook.xml")?.toString("utf8"), rels = files.get("xl/_rels/workbook.xml.rels")?.toString("utf8");
   if (!workbook || !rels) throw new Error("No se encontró una hoja de cálculo dentro del archivo.");
-  const sheet = workbook.match(/<sheet\b[^>]*\br:id="([^"]+)"/); if (!sheet) throw new Error("El Excel no contiene hojas.");
-  const relation = [...rels.matchAll(/<Relationship\b[^>]*\bId="([^"]+)"[^>]*\bTarget="([^"]+)"[^>]*\/?\s*>/g)].find(x=>x[1]===sheet[1]);
-  if (!relation) throw new Error("No se pudo abrir la primera hoja del Excel.");
-  const target = relation[2].startsWith("/") ? relation[2].slice(1) : `xl/${relation[2]}`;
+  const sheet = workbook.match(/<(?:[\w.-]+:)?sheet\b[^>]*\br:id="([^"]+)"/); if (!sheet) throw new Error("El Excel no contiene hojas.");
+  const relation = [...rels.matchAll(/<(?:[\w.-]+:)?Relationship\b([^>]*)\/?\s*>/g)].find(x=>x[1].match(/\bId="([^"]+)"/)?.[1]===sheet[1]);
+  const relationTarget = relation?.[1].match(/\bTarget="([^"]+)"/)?.[1];
+  if (!relationTarget) throw new Error("No se pudo abrir la primera hoja del Excel.");
+  const target = relationTarget.startsWith("/") ? relationTarget.slice(1) : `xl/${relationTarget}`;
   const xml = files.get(target)?.toString("utf8"); if (!xml) throw new Error("No se pudo leer la primera hoja del Excel.");
   const shared = files.get("xl/sharedStrings.xml")?.toString("utf8") || "";
-  const strings = [...shared.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)].map(x=>[...x[1].matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map(t=>decode(t[1])).join(""));
+  const strings = [...shared.matchAll(/<(?:[\w.-]+:)?si\b[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?si>/g)].map(x=>[...x[1].matchAll(/<(?:[\w.-]+:)?t\b[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?t>/g)].map(t=>decode(t[1])).join(""));
   const rows: string[][] = [];
-  for (const row of xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+  for (const row of xml.matchAll(/<(?:[\w.-]+:)?row\b[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?row>/g)) {
     const cells: string[] = [];
-    for (const cell of row[1].matchAll(/<c\b([^>]*)>([\s\S]*?)<\/c>/g)) {
+    for (const cell of row[1].matchAll(/<(?:[\w.-]+:)?c\b([^>]*)>([\s\S]*?)<\/(?:[\w.-]+:)?c>/g)) {
       const ref = cell[1].match(/\br="([A-Z]+)\d+"/)?.[1]; if (!ref) continue;
       let col = 0; for (const c of ref) col = col * 26 + c.charCodeAt(0) - 64; col--;
-      const type = cell[1].match(/\bt="([^"]+)"/)?.[1], value = cell[2].match(/<v>([\s\S]*?)<\/v>/)?.[1] ?? [...cell[2].matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map(t=>decode(t[1])).join("");
+      const type = cell[1].match(/\bt="([^"]+)"/)?.[1], value = cell[2].match(/<(?:[\w.-]+:)?v>([\s\S]*?)<\/(?:[\w.-]+:)?v>/)?.[1] ?? [...cell[2].matchAll(/<(?:[\w.-]+:)?t\b[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?t>/g)].map(t=>decode(t[1])).join("");
       cells[col] = type === "s" ? strings[Number(value)] ?? "" : decode(value);
     }
     rows.push(cells);
