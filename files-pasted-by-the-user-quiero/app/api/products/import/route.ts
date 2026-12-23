@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
     const missing = required.filter(x=>!headers.includes(x));
     if(missing.length) throw new Error(`Faltan columnas requeridas: ${missing.join(", ")}.`);
     const col = (names:string[])=>headers.findIndex(x=>names.includes(x));
-    const indexes={sku:col(["sku"]),name:col(["nombre","name"]),category:col(["categoria"]),supplier:col(["proveedor","supplier"]),purchase:col(["precio compra","purchaseprice"]),sale:col(["precio venta","saleprice"]),minimum:col(["stock minimo","minimumstock"]),unit:col(["unidad","unit"]),description:col(["descripcion","description"]),image:col(["imagen url","imageurl"]),status:col(["estado","status"])};
+    const indexes={sku:col(["sku"]),name:col(["nombre","name"]),category:col(["categoria"]),supplier:col(["proveedor","supplier"]),purchase:col(["precio compra","purchaseprice"]),sale:col(["precio venta","saleprice"]),minimum:col(["stock minimo","minimumstock"]),unit:col(["unidad","unit"]),description:col(["descripcion","description"]),status:col(["estado","status"])};
     const get=(r:string[],i:number)=>i<0?"":(r[i]||"").trim();
     const parsed: { row:number; data: ReturnType<typeof productSchema.parse> }[]=[]; const errors:string[]=[];
     const skuSeen=new Set<string>(),nameSeen=new Set<string>();
@@ -56,7 +56,7 @@ export async function POST(request: NextRequest) {
       const supplierValue=supplier?await prisma.supplier.findFirst({where:{name:{equals:supplier,mode:"insensitive"},status:Status.ACTIVO},select:{id:true}}):null;
       if(category&&!categoryValue)errors.push(`Fila ${rowNo}: la categoría «${category}» no existe o está inactiva.`);
       if(supplier&&!supplierValue)errors.push(`Fila ${rowNo}: el proveedor «${supplier}» no existe o está inactivo.`);
-      const raw={sku,name,categoryId:categoryValue?.id||"",supplierId:supplierValue?.id||null,purchasePrice:get(r,indexes.purchase),salePrice:get(r,indexes.sale),minimumStock:get(r,indexes.minimum),unit:get(r,indexes.unit),description:get(r,indexes.description)||null,imageUrl:get(r,indexes.image)||null,status:get(r,indexes.status)||Status.ACTIVO};
+      const raw={sku,name,categoryId:categoryValue?.id||"",supplierId:supplierValue?.id||null,purchasePrice:get(r,indexes.purchase),salePrice:get(r,indexes.sale),minimumStock:get(r,indexes.minimum),unit:get(r,indexes.unit),description:get(r,indexes.description)||null,imageUrl:null,status:get(r,indexes.status)||Status.ACTIVO};
       const result=productSchema.safeParse(raw); if(!result.success) errors.push(...result.error.issues.map(x=>`Fila ${rowNo}: ${x.path.join(".")}: ${x.message}`)); else parsed.push({row:rowNo,data:result.data});
     }
     if(!parsed.length && !errors.length) errors.push("El archivo no contiene productos para importar.");
